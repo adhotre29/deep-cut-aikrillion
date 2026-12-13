@@ -1,0 +1,479 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Deep Cut</title>
+<link href="https://fonts.googleapis.com/css2?family=VT323&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:dark;--ink:#e8f4ff;--mute:#8ea9c4;--cyan:#4fe3f0;--pink:#ff5d8f;--gold:#ffd166;--hull:#0a1226}
+*{box-sizing:border-box}
+body{margin:0;height:100vh;height:100dvh;overflow:hidden;display:flex;flex-direction:column;background:#050a18;color:var(--ink);font:20px/1.25 VT323,ui-monospace,monospace}
+canvas#sea{position:fixed;inset:0;width:100%;height:100%;z-index:-1}
+button,input{font:inherit;color:var(--ink)}
+button{cursor:pointer;background:var(--hull);border:2px solid #2b4a70;padding:.3rem .8rem;letter-spacing:.12em}
+button:disabled{opacity:.5}
+:focus-visible{outline:3px solid var(--cyan);outline-offset:2px}
+.px{clip-path:polygon(0 8px,8px 8px,8px 0,calc(100% - 8px) 0,calc(100% - 8px) 8px,100% 8px,100% calc(100% - 8px),calc(100% - 8px) calc(100% - 8px),calc(100% - 8px) 100%,8px 100%,8px calc(100% - 8px),0 calc(100% - 8px))}
+header{display:grid;grid-template-columns:1fr auto 1fr;gap:.5rem;align-items:start;padding:env(safe-area-inset-top) .6rem 0}
+.gauge{background:var(--hull);padding:.4rem 1rem;min-width:6.5rem;justify-self:start;color:var(--mute);font-size:.85rem;letter-spacing:.2em}
+.gauge b{display:block;font-size:1.8rem;font-weight:400;color:var(--cyan);letter-spacing:0}
+.gauge.r{justify-self:end;text-align:right}.gauge.r b{color:var(--pink)}
+#pips{display:flex;gap:4px;margin-top:.7rem}
+#pips i{width:13px;height:13px;border:2px solid #050a18;background:#1b2c4a}
+#pips i.now{background:var(--pink);box-shadow:0 0 10px var(--pink)}
+nav{display:flex;justify-content:space-between;padding:.4rem 2.6rem 0 .6rem}
+#ruler{position:fixed;right:0;top:9rem;bottom:8rem;width:2.4rem;border-right:2px solid #5d7a9a66;font-size:.8rem;color:var(--mute);pointer-events:none}
+#ruler span{position:absolute;right:4px;transform:translateY(-50%)}
+#you{color:var(--pink);transition:top 1.2s ease;white-space:nowrap;text-shadow:0 0 8px var(--pink)}
+main{flex:1;min-height:0;overflow:auto;display:flex;flex-direction:column;padding:.5rem 2.6rem env(safe-area-inset-bottom) .8rem}
+.scene{margin:auto;width:100%;max-width:32rem;text-align:center;animation:rise .6s ease both}
+.scene.out{animation:leave .6s ease-in both}
+@keyframes rise{from{opacity:0;transform:translateY(70px)}}
+@keyframes leave{to{opacity:0;transform:translateY(-120px)}}
+.panel{background:#2b6f96;padding:2px;text-align:left;filter:drop-shadow(0 0 14px #4fe3f033)}
+.panel>div{background:#0a1226f2;padding:1.3rem 1.5rem}
+.tag{color:var(--pink);letter-spacing:.35em;font-size:.95rem}
+h2{font-weight:400;font-size:clamp(1.7rem,6vw,2.4rem);line-height:1.2;margin:.5rem 0}
+.mute{color:var(--mute);letter-spacing:.08em}
+#dock{width:100%;max-width:36rem;margin:0 auto .8rem;display:flex;gap:.5rem;align-items:stretch}
+#dial{width:3.6rem;height:3.6rem;flex:none;border-radius:50%;display:grid;place-items:center;background:radial-gradient(var(--hull) 60%,#0000 62%),conic-gradient(var(--c) var(--p),#1b2c4a 0)}
+input{flex:1;min-width:0;background:#060d1fe6;border:2px solid #2b8ba8;padding:.4rem .8rem;font-size:1.4rem}
+input:focus{box-shadow:0 0 16px #4fe3f088;border-color:var(--cyan)}
+.dive{background:#8e2d55;border-color:var(--pink)}
+#msg{min-height:1.5rem;margin:0;text-align:center;color:var(--gold)}
+.big{font-size:1.5rem;padding:.7rem 2.5rem;border-color:var(--cyan);box-shadow:0 0 18px #4fe3f055;margin-top:1.5rem}
+.title{font-size:clamp(2rem,9vw,3.4rem);letter-spacing:.2em;color:var(--c);margin:.3rem 0}
+.hi .title{text-shadow:0 0 18px var(--c);animation:surge .9s .2s both}
+@keyframes surge{from{opacity:0;letter-spacing:.7em;transform:scale(.7)}}
+.creature{width:110px;image-rendering:pixelated;filter:drop-shadow(0 0 18px var(--c));animation:bob 2.4s ease-in-out infinite}
+@keyframes bob{50%{transform:translateY(-10px)}}
+.meter{display:flex;justify-content:center;gap:5px;margin:.8rem}
+.meter i{width:30px;height:10px;background:#1b2c4a}
+.meter i.on{background:var(--c);box-shadow:0 0 8px var(--c);animation:fill .25s both}
+@keyframes fill{from{background:#1b2c4a;box-shadow:none}}
+ol{text-align:left;padding-left:1.5rem}li{margin-bottom:.6rem;overflow-wrap:anywhere}
+.stage{position:fixed;inset:0;overflow:hidden;cursor:pointer}
+.line{position:absolute;left:8%;right:12%;border-top:2px dashed var(--c);color:var(--c);text-align:right;opacity:.4}
+.line.passed{opacity:1;filter:drop-shadow(0 0 6px var(--c))}
+.note{position:absolute;left:5%;color:var(--mute)}
+.chip{position:absolute;left:50%;top:46%;transform:translate(-50%,-50%);width:max-content;max-width:75%;padding:.4rem 1rem;background:var(--hull);border:2px solid var(--c);color:var(--c);box-shadow:0 0 18px var(--c);font-size:1.7rem;overflow-wrap:anywhere;animation:float 1.1s ease-in-out infinite}
+@keyframes float{50%{margin-top:-9px;rotate:-3deg}}
+.log{display:grid;grid-template-columns:repeat(7,1fr);height:11rem;margin:1rem 0;border-top:2px solid #2b6f96}
+.log div{position:relative}.log i{position:absolute;left:50%;top:0;width:2px;background:var(--c);opacity:.5}
+.log b{position:absolute;left:50%;transform:translate(-50%,-50%);width:14px;height:14px;background:var(--c);box-shadow:0 0 10px var(--c)}
+.hist{display:flex;align-items:flex-end;gap:3px;height:4rem;margin:.5rem 0}.hist i{flex:1;background:#2b6f96;min-height:2px}.hist i.me{background:var(--pink)}
+.analysis{margin:1rem 0 .6rem;padding:.7rem .9rem;border:2px solid #2b8ba8;background:#060d1fe6;text-align:left}
+.analysis .tag{display:block;margin-bottom:.35rem}
+.analysis p{margin:0;font-size:1.15rem}
+.band{padding:.2rem .5rem;text-align:left;opacity:.55}.band.me{opacity:1;background:#ffffff14}
+header,nav,#ruler{position:relative;z-index:1}
+#ruler{position:fixed}
+dialog{background:var(--hull);color:var(--ink);border:2px solid var(--cyan);max-width:22rem}
+dialog button{margin:.3rem .3rem 0 0}
+@media(max-width:480px){body{font-size:18px}.gauge{min-width:0;padding:.3rem .6rem}#pips{gap:2px}#pips i{width:10px;height:10px}}
+@media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<canvas id="sea" aria-hidden="true"></canvas>
+<header>
+  <div class="gauge px">DEPTH<b id="depth">0m</b></div>
+  <div><div id="pips"></div><div class="mute" id="meta" style="text-align:center;font-size:.8rem"></div></div>
+  <div class="gauge r px">SCORE<b id="score">0</b></div>
+</header>
+<nav><button id="menuBtn" aria-label="Menu">☰</button><button id="soundBtn"></button></nav>
+<div id="ruler" aria-hidden="true"><span id="you">you ◀</span></div>
+<main id="view"></main>
+<p id="msg" role="status"></p>
+<dialog id="menu">
+  <p>Seven prompts, 25 seconds each. Rarer answers score more, and each point sinks you 10m. Rarity is an AI estimate.</p>
+  <p class="mute">The clock keeps running while this menu is open.</p>
+  <button id="restart">Restart round</button><button id="closeMenu">Close</button>
+</dialog>
+<script>
+const $ = id => document.getElementById(id);
+const still = matchMedia('(prefers-reduced-motion: reduce)').matches;
+let id, n = 0, total = 0, marks = [], tick = null, end = 0, busy = false, gen = 0, rush = 0, shown = 0;
+const TIERS = {
+  0: ['No contact', '#8ea9c4', 'The water stayed quiet.'],
+  10: ['Plankton', '#a9b2bd', 'The gulls have heard this one.'],
+  15: ['Too clever', '#ff9f43', 'A well-charted route.'],
+  30: ['Schooler', '#7fd8ff', 'Past where most swimmers turn back.'],
+  60: ['Rare', '#ff4d5e', 'Not many lamps reach down here.'],
+  85: ['Deep Cut', '#b77bff', 'Something violet noticed you.'],
+  100: ['One in a Krillion', '#ffe14d', 'The charts have no name for this spot.']
+};
+
+function el(tag, text, cls) {
+  const node = document.createElement(tag);
+  if (text != null) node.textContent = text;
+  if (cls) node.className = cls;
+  return node;
+}
+const say = text => $('msg').textContent = text;
+function scene(...nodes) {
+  const s = el('div', null, 'scene'); s.append(...nodes);
+  $('view').replaceChildren(s); return s;
+}
+function button(label, fn, cls = 'big px') {
+  const b = el('button', label, cls);
+  b.onclick = async () => { b.disabled = true; say(''); try { await fn(); } catch (e) { say(e.message); } b.disabled = false; };
+  return b;
+}
+async function api(route, data = {}) {
+  const res = await fetch('/api/' + route, { method: 'POST', body: JSON.stringify(data) });
+  const out = await res.json();
+  if (!res.ok) throw new Error(out.error);
+  return out;
+}
+
+/* Sound */
+let audio, sound = true;
+try { sound = localStorage.getItem('sound') !== 'off'; } catch {}
+function beep(...notes) {
+  if (!sound) return;
+  try {
+    audio ||= new AudioContext();
+    notes.forEach((f, i) => {
+      const o = audio.createOscillator(), g = audio.createGain(), t = audio.currentTime + i * .11;
+      o.type = 'triangle'; o.frequency.value = f;
+      g.gain.setValueAtTime(.08, t); g.gain.exponentialRampToValueAtTime(.001, t + .3);
+      o.connect(g).connect(audio.destination); o.start(t); o.stop(t + .3);
+    });
+  } catch {}
+}
+const label = () => $('soundBtn').textContent = sound ? 'Sound on' : 'Sound off';
+$('soundBtn').onclick = () => { sound = !sound; label(); try { localStorage.setItem('sound', sound ? 'on' : 'off'); } catch {} beep(660); };
+label();
+
+/* HUD */
+for (let m = 0; m <= 7000; m += 500) {
+  const s = el('span', m % 1000 ? '–' : m / 1000 + 'k'); s.style.top = m / 70 + '%'; $('ruler').append(s);
+}
+function hud(active) {
+  $('score').textContent = total;
+  $('pips').replaceChildren(...Array.from({ length: 7 }, (_, i) => {
+    const p = el('i', null, i === active && marks[i] === undefined ? 'now' : '');
+    if (marks[i] !== undefined) p.style.background = TIERS[marks[i]][1];
+    return p;
+  }));
+  $('meta').textContent = active === undefined ? '' : `Prompt ${active + 1} of 7`;
+  $('you').style.top = total / 7 + '%';
+  const from = shown, to = total * 10, start = performance.now();
+  const step = now => {
+    const k = still ? 1 : Math.min(1, (now - start) / 1200);
+    shown = Math.round(from + (to - from) * k);
+    $('depth').textContent = shown.toLocaleString() + 'm';
+    if (k < 1) requestAnimationFrame(step);
+  };
+  step(start);
+}
+
+/* Ocean */
+function sprite(rows, color) {
+  const c = el('canvas'); c.width = rows[0].length; c.height = rows.length;
+  const x = c.getContext('2d'); x.fillStyle = color;
+  rows.forEach((r, j) => [...r].forEach((ch, i) => ch === '#' && x.fillRect(i, j, 1, 1)));
+  return c;
+}
+const JELLY = ['...####...', '.########.', '##########', '##.####.##', '##########', '.#.#..#.#.', '#..#..#..#', '.#..#..#..'];
+const ANGLER = ['...##.......', '..#..#......', '.....#####..', '#..########.', '##.######.##', '############', '##.####.#.#.', '#..########.', '.....####...'];
+const fishArt = sprite(['#...###.', '##.##.##', '########', '##.#####', '#...###.'], '#030916');
+const sea = $('sea'), ctx = sea.getContext('2d');
+const rnd = (a, b) => a + Math.random() * (b - a);
+const dots = Array.from({ length: 70 }, () => ({ x: rnd(0, 1), y: rnd(0, 1), s: rnd(1, 3), v: rnd(.0001, .0006), b: Math.random() < .12 }));
+const fish = Array.from({ length: 9 }, () => ({ x: rnd(0, 1), y: rnd(.15, .8), s: rnd(2, 5), v: rnd(.0003, .0012) }));
+let deep = 0, visitor = null;
+function draw(t) {
+  const w = innerWidth, h = innerHeight;
+  if (sea.width !== w || sea.height !== h) { sea.width = w; sea.height = h; }
+  deep += (shown / 7000 - deep) * (still ? 1 : .08);
+  const sy = h * .3 - shown * 1.5;
+  const mix = (a, b) => `rgb(${a.map((v, i) => v + (b[i] - v) * Math.min(1, deep * 1.4))})`;
+  const g = ctx.createLinearGradient(0, 0, 0, h);
+  g.addColorStop(0, mix([38, 104, 150], [8, 14, 34])); g.addColorStop(1, mix([10, 36, 68], [2, 4, 12]));
+  ctx.fillStyle = g; ctx.fillRect(0, 0, w, h);
+  if (sy > -60) {
+    const box = (c, x, y, a, b) => { ctx.fillStyle = c; ctx.fillRect(x, y, a, b); };
+    box('#bfe3f2', 0, 0, w, sy); box('#ffe9a3', w * .82, sy - h * .24, 46, 46);
+    for (let i = 0; i < 4; i++) {
+      const x = (i * w * .29 + t / 90) % (w + 200) - 150, y = sy - h * .22 + (i % 2) * 40;
+      box('#fff', x, y, 110, 18); box('#fff', x + 25, y - 14, 55, 14);
+    }
+    const bx = w * .2, by = sy + Math.sin(t / 600) * 4;
+    box('#101a2e', bx, by - 14, 110, 18); box('#101a2e', bx + 30, by - 34, 40, 20);
+    box('#101a2e', bx + 80, by - 70, 4, 56); box('#ff5d8f', bx + 84, by - 70, 28, 16);
+    for (let x = 0; x < w; x += 16) box('#cdefff', x, sy + Math.sin(x / 50 + t / 500) * 4, 16, 4);
+  }
+  ctx.fillStyle = `rgba(150,220,255,${.05 * (1 - deep)})`;
+  for (let i = 0; i < 4; i++) {
+    const x = w * (.15 + i * .24) + Math.sin(t / 4000 + i) * 40;
+    ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x + 50, 0); ctx.lineTo(x - 60, h); ctx.lineTo(x - 210, h); ctx.fill();
+  }
+  ctx.strokeStyle = ctx.fillStyle = '#bfe6ff55';
+  for (const d of dots) {
+    d.y -= d.v * (d.b ? 4 : 1) + rush;
+    if (d.y < 0) { d.y = 1; d.x = Math.random(); }
+    if (d.b) { ctx.beginPath(); ctx.arc(d.x * w + Math.sin(t / 500 + d.s) * 5, d.y * h, d.s + 1, 0, 7); ctx.stroke(); }
+    else ctx.fillRect(d.x * w, d.y * h, d.s, d.s);
+  }
+  ctx.imageSmoothingEnabled = false;
+  for (const f of fish) {
+    f.x += f.v; f.y -= rush;
+    if (f.x > 1.1) f.x = -.1;
+    if (f.y < 0) f.y = .9;
+    if (f.y * h < sy + 30) continue;
+    ctx.globalAlpha = f.s / 6;
+    ctx.drawImage(fishArt, f.x * w, f.y * h + Math.sin(t / 900 + f.s) * 6, 8 * f.s, 5 * f.s);
+  }
+  ctx.globalAlpha = 1;
+  [['#06142599', 130, 90], ['#020812', 75, 57]].forEach(([color, high, step], k) => {
+    ctx.fillStyle = color; ctx.beginPath(); ctx.moveTo(0, h);
+    for (let x = 0, i = 0; x <= w + step; x += step, i++) {
+      const y = h - high * (.35 + .65 * Math.abs(Math.sin(i * 2.3 + k)));
+      ctx.lineTo(x, y); ctx.lineTo(x + step / 2, y);
+    }
+    ctx.lineTo(w, h); ctx.fill();
+  });
+  if (visitor) {
+    visitor.x += .004;
+    ctx.shadowColor = visitor.color; ctx.shadowBlur = 30;
+    ctx.drawImage(visitor.art, visitor.x * w, h * .22 + Math.sin(t / 300) * 18, 72, 56);
+    ctx.shadowBlur = 0;
+    if (visitor.x > 1) visitor = null;
+  }
+  rush *= .95;
+  if (!still) requestAnimationFrame(draw);
+}
+draw(0);
+if (still) addEventListener('resize', () => draw(0));
+
+/* Game */
+function stop() { clearInterval(tick); tick = null; }
+function home() {
+  hud();
+  const d = el('div', null, 'panel px'), i = el('div');
+  i.append(el('div', 'DEEP CUT', 'tag'), el('h2', 'Seven prompts. The rarer your answer, the deeper you sink.'), el('div', '25 seconds each. Wrong answers can be retried.', 'mute'));
+  d.append(i);
+  scene(d, button('Dive in ▼', newRound));
+}
+async function newRound() {
+  const g = ++gen;
+  stop(); busy = false; total = 0; marks = []; visitor = null; hud();
+  scene(el('p', 'Charting the dive: writing prompts…', 'mute'));
+  try {
+    const out = await api('new');
+    if (g !== gen) return;
+    id = out.id; await next();
+  } catch (e) {
+    if (g !== gen) return;
+    say(e.message); scene(button('Try again', newRound));
+  }
+}
+function run(remaining) {
+  stop(); end = Date.now() + remaining;
+  const update = () => {
+    const left = Math.max(0, end - Date.now()), dial = $('dial');
+    if (!dial) return;
+    dial.textContent = Math.ceil(left / 1000);
+    dial.style.setProperty('--p', left / 250 + '%');
+    dial.style.setProperty('--c', left < 6000 ? '#ff5d8f' : '#4fe3f0');
+    if (!left) expire();
+  };
+  tick = setInterval(update, 100); update();
+}
+async function expire() {
+  const g = gen; stop();
+  try {
+    const out = await api('timeout', { id, n });
+    if (g !== gen) return;
+    if (out.remaining) run(out.remaining); else reveal(out);
+  } catch (e) { if (g === gen) { say(e.message); scene(button('Start a new round', newRound)); } }
+}
+async function next() {
+  const g = gen, p = await api('next', { id });
+  if (g !== gen) return;
+  n = p.n; hud(n); say('');
+  const panel = el('div', null, 'panel px'), body = el('div');
+  body.append(el('div', `PROMPT ${n + 1} OF 7`, 'tag'), el('h2', p.prompt), el('div', '▼ rarer answers sink deeper ▼', 'mute'));
+  panel.append(body);
+  const s = scene(panel);
+  const form = el('form'), dial = el('div'), input = el('input'), go = el('button', 'DIVE', 'dive px');
+  form.id = 'dock'; dial.id = 'dial';
+  input.placeholder = 'type one answer…'; input.setAttribute('aria-label', 'Your answer');
+  input.maxLength = 60; input.autocomplete = 'off'; input.spellcheck = false;
+  form.append(dial, input, go);
+  let fix = null;
+  form.onsubmit = async e => {
+    e.preventDefault();
+    if (busy || !input.value.trim()) return;
+    busy = true; go.disabled = true; go.textContent = 'SONAR…'; say(''); beep(520);
+    const left = end - Date.now();
+    stop();
+    try {
+      const confirmed = fix?.suggest === input.value;
+      const out = await api('answer', { id, n, answer: input.value, confirmed, typed: confirmed ? fix.typed : undefined });
+      if (g !== gen) return;
+      if (out.result) await sink(out);
+      else if (out.suggest) { fix = out; input.value = out.suggest; say(`“${out.typed}” → “${out.suggest}”. Submit again to confirm, or edit.`); run(out.remaining); input.focus(); }
+      else { say(`Dead water. Try another.`); beep(180); run(out.remaining); input.select(); }
+    } catch (err) { if (g !== gen) return; say(err.message); run(left); }
+    busy = false; go.disabled = false; go.textContent = 'DIVE';
+  };
+  if (p.lead) {
+    const wait = el('p', '', 'mute'); s.append(wait);
+    for (let left = p.lead; left > 0; left -= 1000) {
+      wait.textContent = `descending: the clock starts in ${Math.ceil(left / 1000)}`;
+      await new Promise(done => setTimeout(done, Math.min(1000, left)));
+      if (g !== gen) return;
+    }
+    wait.remove();
+  }
+  s.parentNode.append(form);
+  run(p.remaining); input.focus();
+}
+// The answer stays put while the ocean scrolls up past it.
+const FACTS = [[50, 'light begins to fade'], [200, 'most sunlight stops here'], [332, 'deepest scuba dive: 332m'], [500, 'emperor penguins dive this deep'], [1000, 'the midnight zone'], [2250, 'sperm whales hunt down here'], [3000, 'record whale dive: about 3,000m'], [3800, 'the Titanic rests here'], [4000, 'the abyssal zone'], [6000, 'the hadal zone']];
+async function sink(out) {
+  const r = out.result, g = gen;
+  if (!r.points || still) return reveal(out);
+  say('');
+  const from = shown, drop = r.points * 10, scale = .9;
+  const stage = el('div', null, 'stage'), chip = el('div', `“${r.answer}”`, 'chip px');
+  const items = [];
+  const place = (node, m) => { stage.append(node); items.push([node, m]); return node; };
+  const lines = [10, 15, 30, 60, 85, 100].map(v => {
+    const line = place(el('div', `${TIERS[v][0]} +${v}`, 'line'), from + v * 10);
+    line.style.setProperty('--c', TIERS[v][1]); return [v, line];
+  });
+  FACTS.forEach(([m, text]) => place(el('div', '— ' + text, 'note'), m));
+  chip.style.setProperty('--c', '#e8f4ff');
+  stage.append(chip); scene(stage);
+  $('view').firstChild.style.animation = 'none';
+  let skip = false, passed = 0;
+  stage.onclick = () => skip = true;
+  const time = 900 + drop * 2.6, start = performance.now();
+  await new Promise(done => {
+    const step = now => {
+      const k = skip ? 1 : Math.min(1, (now - start) / time);
+      shown = Math.round(from + drop * (1 - (1 - k) ** 2));
+      $('depth').textContent = shown.toLocaleString() + 'm';
+      $('you').style.top = shown / 70 + '%';
+      for (const [node, m] of items) node.style.top = `calc(46% + ${(m - shown) * scale}px)`;
+      while (passed < 6 && shown >= from + lines[passed][0] * 10 && lines[passed][0] <= r.points) {
+        lines[passed][1].classList.add('passed');
+        chip.style.setProperty('--c', TIERS[lines[passed][0]][1]);
+        beep(620 - passed++ * 80);
+      }
+      rush = .012 * (1 - k);
+      if (k < 1 && g === gen) requestAnimationFrame(step); else done();
+    };
+    requestAnimationFrame(step);
+  });
+  if (g !== gen) return;
+  chip.textContent = `“${r.answer}” ${TIERS[r.points][0]}`;
+  await new Promise(done => setTimeout(done, 1100));
+  if (g === gen) reveal(out);
+}
+function reveal({ result: r, total: sum, results, compare }) {
+  stop(); say(''); total = sum; marks[n] = r.points; hud(n);
+  const [name, color, line] = TIERS[r.points], high = r.points >= 85;
+  const meter = el('div', null, 'meter');
+  meter.setAttribute('role', 'img'); meter.setAttribute('aria-label', `${name}: ${r.points} of 100`);
+  [10, 15, 30, 60, 85, 100].forEach((v, i) => {
+    const cell = el('i', null, r.points >= v ? 'on' : ''); cell.style.animationDelay = i * .12 + 's'; meter.append(cell);
+  });
+  const parts = [];
+  if (high) {
+    const art = sprite(r.points === 100 ? JELLY : ANGLER, color);
+    const img = el('img', null, 'creature'); img.src = art.toDataURL(); img.alt = '';
+    parts.push(img);
+    visitor = still ? null : { art, color, x: -.1 };
+    say(r.points === 100 ? 'Rare sighting: golden lantern jelly' : 'Rare sighting: violet anglerfish');
+  }
+  parts.push(el(r.points >= 30 ? 'h2' : 'div', name, r.points >= 30 ? 'title' : 'mute'),
+    el('h2', r.answer ? `“${r.answer}”` : 'Time’s up'), meter,
+    el('div', `+${r.points} pts, sink ${(r.points * 10).toLocaleString()}m`), el('p', line, 'mute'));
+  if (r.typed) parts.push(el('p', `Corrected from “${r.typed}”`, 'mute'));
+  if (r.confidence === 'low') parts.push(el('p', 'The judge was unsure about this one.', 'mute'));
+  const go = button(results ? 'Surface report ▲' : 'Descend ▼', async () => {
+    s.classList.add('out'); rush = still ? 0 : .045; beep(300, 220, 150);
+    await new Promise(done => setTimeout(done, still ? 0 : 600));
+    if (results) return summary(results, compare);
+    try { await next(); } catch (e) { s.classList.remove('out'); throw e; }
+  });
+  const s = scene(...parts, go);
+  s.style.setProperty('--c', color); if (r.points >= 60) s.classList.add('hi');
+  if (r.points >= 30) beep(...[330, 440, 550, 660, 880, 1100].slice(0, r.points >= 85 ? 6 : 3));
+  go.focus({ preventScroll: true });
+}
+function summary(results, compare) {
+  hud(); say('');
+  const log = el('div', null, 'log');
+  log.append(...results.map(r => {
+    const col = el('div'), line = el('i'), dot = el('b');
+    col.style.setProperty('--c', TIERS[r.points][1]);
+    line.style.height = dot.style.top = r.points * .94 + '%';
+    col.append(line, dot); return col;
+  }));
+  const parts = [el('div', 'DIVE COMPLETE', 'tag'), el('div', total, 'title'), el('div', `${(total * 10).toLocaleString()}m deep, out of 7,000m`, 'mute')];
+
+  // ── DIVE ANALYSIS (rendered immediately with a placeholder; filled by /api/summary) ──
+  const roundId = id;
+  const analysis = el('div', null, 'analysis px');
+  const analysisText = el('p', 'Analyzing dive performance…', 'mute');
+  analysis.append(el('div', 'DIVE ANALYSIS', 'tag'), analysisText);
+  parts.push(analysis);
+
+  if (compare && compare.beat !== null) {
+    const hist = el('div', null, 'hist'), top = Math.max(1, ...compare.bins);
+    compare.bins.forEach((v, i) => {
+      const bar = el('i', null, i === Math.min(13, Math.floor(total / 50)) ? 'me' : '');
+      bar.style.height = v / top * 100 + '%'; hist.append(bar);
+    });
+    parts.push(hist, el('div', `Better than ${compare.beat}% of ${compare.rounds} earlier rounds here`));
+  } else if (compare) parts.push(el('p', `Comparison unlocks after 20 finished rounds (${compare.rounds} before this one).`, 'mute'));
+  parts.push(el('p', 'Dive log: deeper is rarer', 'mute'), log);
+  [[0, 10, '0–150'], [151, 30, '151–250'], [251, 60, '251–350'], [351, 85, '351–449'], [450, 100, '450+']].forEach(([min, tier, range], i, all) => {
+    const row = el('div', `${range}  ${TIERS[tier][0]}`, total >= min && (!all[i + 1] || total < all[i + 1][0]) ? 'band me' : 'band');
+    row.style.color = TIERS[tier][1]; parts.push(row);
+  });
+  const list = el('ol');
+  list.append(...results.map(r => {
+    const li = el('li'), pts = el('div', `${r.answer || 'No answer'}: ${r.points}`);
+    pts.style.color = TIERS[r.points][1];
+    li.append(el('div', r.prompt, 'mute'), pts); return li;
+  }));
+  const square = { 0: '⬛', 10: '⬜', 15: '🟧', 30: '🟦', 60: '🟥', 85: '🟪', 100: '🟨' };
+  const copy = button('Copy result', async () => {
+    await navigator.clipboard.writeText(`Deep Cut ${total}/700\n${results.map(r => square[r.points]).join('')}`);
+    say('Copied.');
+  });
+  scene(...parts, list, copy, button('Keep diving ▼', newRound)).style.setProperty('--c', '#e8f4ff');
+
+  // Fetch the AI summary. Non-blocking; gracefully omits on failure.
+  (async () => {
+    try {
+      const res = await fetch('/api/summary', { method: 'POST', body: JSON.stringify({ id: roundId }) });
+      const out = await res.json().catch(() => ({}));
+      if (!res.ok || !out.summary) throw new Error();
+      analysisText.textContent = out.summary;
+      analysisText.classList.remove('mute');
+    } catch {
+      analysis.remove();
+    }
+  })();
+}
+let armed = false;
+const disarm = () => { armed = false; $('restart').textContent = 'Restart round'; };
+$('menuBtn').onclick = () => { disarm(); $('menu').showModal(); };
+$('closeMenu').onclick = () => $('menu').close();
+$('restart').onclick = () => {
+  if (!armed) { armed = true; $('restart').textContent = 'Lose this round?'; return; }
+  $('menu').close(); say(''); newRound();
+};
+home();
+</script>
+</body>
+</html>
